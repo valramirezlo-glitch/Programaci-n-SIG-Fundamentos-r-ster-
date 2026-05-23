@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="es" xml:lang="es"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.27">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Valentina Ramírez Loaiza">
+
+<title>Fundamentos ráster</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="respuesta_files/libs/clipboard/clipboard.min.js"></script>
+<script src="respuesta_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="respuesta_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="respuesta_files/libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="respuesta_files/libs/quarto-html/popper.min.js"></script>
+<script src="respuesta_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="respuesta_files/libs/quarto-html/anchor.min.js"></script>
+<link href="respuesta_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="respuesta_files/libs/quarto-html/quarto-syntax-highlighting-8b4baf804e461d9b72633f0de59a0cac.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="respuesta_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="respuesta_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="respuesta_files/libs/bootstrap/bootstrap-8db4201b14708b18b0c4eb564971129b.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Contenido</h2>
+   
+  <ul>
+  <li><a href="#punto-1-análisis-de-metadatos-y-gestión-de-memoria" id="toc-punto-1-análisis-de-metadatos-y-gestión-de-memoria" class="nav-link active" data-scroll-target="#punto-1-análisis-de-metadatos-y-gestión-de-memoria"><span class="header-section-number">1</span> Punto 1 — Análisis de Metadatos y Gestión de Memoria</a>
+  <ul class="collapse">
+  <li><a href="#planteamiento" id="toc-planteamiento" class="nav-link" data-scroll-target="#planteamiento"><span class="header-section-number">1.1</span> Planteamiento</a></li>
+  <li><a href="#explicación-técnica-lectura-diferida-lazy-loading" id="toc-explicación-técnica-lectura-diferida-lazy-loading" class="nav-link" data-scroll-target="#explicación-técnica-lectura-diferida-lazy-loading"><span class="header-section-number">1.2</span> Explicación técnica: lectura diferida (<em>lazy loading</em>)</a></li>
+  <li><a href="#mecanismo-subyacente-gdal-y-el-mapeo-de-bloques" id="toc-mecanismo-subyacente-gdal-y-el-mapeo-de-bloques" class="nav-link" data-scroll-target="#mecanismo-subyacente-gdal-y-el-mapeo-de-bloques"><span class="header-section-number">1.3</span> Mecanismo subyacente: GDAL y el mapeo de bloques</a></li>
+  <li><a href="#demostración-conceptual-en-los-tres-lenguajes" id="toc-demostración-conceptual-en-los-tres-lenguajes" class="nav-link" data-scroll-target="#demostración-conceptual-en-los-tres-lenguajes"><span class="header-section-number">1.4</span> Demostración conceptual en los tres lenguajes</a></li>
+  <li><a href="#por-qué-no-ocurre-oom" id="toc-por-qué-no-ocurre-oom" class="nav-link" data-scroll-target="#por-qué-no-ocurre-oom"><span class="header-section-number">1.5</span> ¿Por qué no ocurre OOM?</a></li>
+  </ul></li>
+  <li><a href="#punto-2-sistemas-de-referencia-en-datos-legados" id="toc-punto-2-sistemas-de-referencia-en-datos-legados" class="nav-link" data-scroll-target="#punto-2-sistemas-de-referencia-en-datos-legados"><span class="header-section-number">2</span> Punto 2 — Sistemas de Referencia en Datos Legados</a>
+  <ul class="collapse">
+  <li><a href="#planteamiento-1" id="toc-planteamiento-1" class="nav-link" data-scroll-target="#planteamiento-1"><span class="header-section-number">2.1</span> Planteamiento</a></li>
+  <li><a href="#implicación-metodológica-incompatibilidad-de-marcos-de-referencia" id="toc-implicación-metodológica-incompatibilidad-de-marcos-de-referencia" class="nav-link" data-scroll-target="#implicación-metodológica-incompatibilidad-de-marcos-de-referencia"><span class="header-section-number">2.2</span> Implicación metodológica: incompatibilidad de marcos de referencia</a></li>
+  <li><a href="#procedimiento-obligatorio-reproyección-con-transformación-de-datum" id="toc-procedimiento-obligatorio-reproyección-con-transformación-de-datum" class="nav-link" data-scroll-target="#procedimiento-obligatorio-reproyección-con-transformación-de-datum"><span class="header-section-number">2.3</span> Procedimiento obligatorio: reproyección con transformación de datum</a></li>
+  <li><a href="#consideraciones-adicionales-de-calidad" id="toc-consideraciones-adicionales-de-calidad" class="nav-link" data-scroll-target="#consideraciones-adicionales-de-calidad"><span class="header-section-number">2.4</span> Consideraciones adicionales de calidad</a></li>
+  </ul></li>
+  <li><a href="#referencias" id="toc-referencias" class="nav-link" data-scroll-target="#referencias"><span class="header-section-number">3</span> Referencias</a></li>
+  </ul>
+<div class="quarto-alternate-formats"><h2>Otros formatos</h2><ul><li><a href="respuesta.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title">Fundamentos ráster</h1><button type="button" class="btn code-tools-button dropdown-toggle" id="quarto-code-tools-menu" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi"></i> Código</button><ul class="dropdown-menu dropdown-menu-end" aria-labelelledby="quarto-code-tools-menu"><li><a id="quarto-show-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Mostrar todo el código</a></li><li><a id="quarto-hide-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Ocultar todo el código</a></li><li><hr class="dropdown-divider"></li><li><a id="quarto-view-source" class="dropdown-item" href="javascript:void(0)" role="button">Ver el código fuente</a></li></ul></div></div>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Autor/a</div>
+    <div class="quarto-title-meta-contents">
+             <p>Valentina Ramírez Loaiza </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Fecha de publicación</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">22 de mayo de 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<hr>
+<section id="punto-1-análisis-de-metadatos-y-gestión-de-memoria" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="punto-1-análisis-de-metadatos-y-gestión-de-memoria"><span class="header-section-number">1</span> Punto 1 — Análisis de Metadatos y Gestión de Memoria</h2>
+<section id="planteamiento" class="level3" data-number="1.1">
+<h3 data-number="1.1" class="anchored" data-anchor-id="planteamiento"><span class="header-section-number">1.1</span> Planteamiento</h3>
+<p>Se dispone de un Modelo Digital de Elevación (MDE) de alta resolución (0.5 m) que cubre la extensión completa del departamento de Antioquia, con un tamaño físico en disco de <strong>14 GB</strong>. La estación de trabajo cuenta con <strong>8 GB de RAM</strong>. La pregunta es: ¿por qué comandos como <code>rasterio.open()</code> (Python), <code>rast()</code> (R) o <code>Raster()</code> (Julia) <strong>no</strong> generan un error de <em>Out of Memory</em> (OOM)? ¿Qué información se transfiere realmente a la memoria volátil en esa primera instrucción?</p>
+<hr>
+</section>
+<section id="explicación-técnica-lectura-diferida-lazy-loading" class="level3" data-number="1.2">
+<h3 data-number="1.2" class="anchored" data-anchor-id="explicación-técnica-lectura-diferida-lazy-loading"><span class="header-section-number">1.2</span> Explicación técnica: lectura diferida (<em>lazy loading</em>)</h3>
+<p>Todos los entornos modernos de procesamiento raster implementan una estrategia conocida como <strong>lectura diferida</strong> (<em>lazy loading</em> o <em>deferred reading</em>). Esto significa que la instrucción de apertura <strong>no</strong> carga los valores de los píxeles en RAM; en cambio, establece una conexión lógica con el archivo en disco y transfiere únicamente los <strong>metadatos</strong> del dataset.</p>
+<section id="qué-se-transfiere-realmente-a-memoria-ram-al-abrir-el-archivo" class="level4" data-number="1.2.1">
+<h4 data-number="1.2.1" class="anchored" data-anchor-id="qué-se-transfiere-realmente-a-memoria-ram-al-abrir-el-archivo"><span class="header-section-number">1.2.1</span> ¿Qué se transfiere realmente a memoria RAM al abrir el archivo?</h4>
+<p>La instrucción de apertura carga en memoria únicamente la <strong>cabecera del archivo</strong> (<em>file header</em>), que contiene:</p>
+<table class="caption-top table">
+<caption>Información transferida a RAM durante la apertura del archivo {tbl-cap-location='bottom'}</caption>
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Componente</th>
+<th>Descripción</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Dimensiones</strong></td>
+<td>Número de filas, columnas y bandas</td>
+</tr>
+<tr class="even">
+<td><strong>Extensión espacial</strong></td>
+<td>Bounding box (xmin, xmax, ymin, ymax)</td>
+</tr>
+<tr class="odd">
+<td><strong>Resolución</strong></td>
+<td>Tamaño de celda en X e Y (0.5 m × 0.5 m)</td>
+</tr>
+<tr class="even">
+<td><strong>CRS / Proyección</strong></td>
+<td>Sistema de referencia de coordenadas</td>
+</tr>
+<tr class="odd">
+<td><strong>Tipo de dato</strong></td>
+<td>Float32, Int16, UInt8, etc.</td>
+</tr>
+<tr class="even">
+<td><strong>Nodata value</strong></td>
+<td>Valor centinela para celdas sin datos</td>
+</tr>
+<tr class="odd">
+<td><strong>Metadatos GDAL</strong></td>
+<td>Offsets de bloques internos, compresión, etc.</td>
+</tr>
+<tr class="even">
+<td><strong>Descriptor de archivo</strong></td>
+<td>Puntero al archivo en disco (file handle)</td>
+</tr>
+</tbody>
+</table>
+<p>En términos de tamaño, este bloque de metadatos ocupa típicamente <strong>unos pocos kilobytes</strong>, sin importar que el raster pese 14 GB.</p>
+<hr>
+</section>
+</section>
+<section id="mecanismo-subyacente-gdal-y-el-mapeo-de-bloques" class="level3" data-number="1.3">
+<h3 data-number="1.3" class="anchored" data-anchor-id="mecanismo-subyacente-gdal-y-el-mapeo-de-bloques"><span class="header-section-number">1.3</span> Mecanismo subyacente: GDAL y el mapeo de bloques</h3>
+<p>Los tres entornos (Python con <code>rasterio</code>, R con <code>terra</code>/<code>raster</code>, Julia con <code>ArchGDAL</code>) se apoyan en la biblioteca <strong>GDAL</strong> (<em>Geospatial Data Abstraction Library</em>), que actúa como capa de abstracción entre el archivo y el lenguaje.</p>
+<p>GDAL organiza los datos de píxeles en <strong>bloques internos</strong> (<em>tiles</em> o <em>strips</em>). Cuando el usuario solicita explícitamente una región de datos —mediante operaciones como <code>read()</code>, <code>crop()</code>, <code>extract()</code>, o indexación— GDAL:</p>
+<ol type="1">
+<li>Calcula qué bloques contienen los píxeles requeridos.</li>
+<li>Lee <strong>solo esos bloques</strong> desde disco hacia RAM.</li>
+<li>Los devuelve como un arreglo numérico en memoria.</li>
+</ol>
+<p>Este modelo se denomina <strong>lectura por bloques bajo demanda</strong> y es la razón fundamental por la que un archivo de 14 GB puede operarse desde una máquina con 8 GB de RAM.</p>
+<hr>
+</section>
+<section id="demostración-conceptual-en-los-tres-lenguajes" class="level3" data-number="1.4">
+<h3 data-number="1.4" class="anchored" data-anchor-id="demostración-conceptual-en-los-tres-lenguajes"><span class="header-section-number">1.4</span> Demostración conceptual en los tres lenguajes</h3>
+<section id="python-rasterio" class="level4" data-number="1.4.1">
+<h4 data-number="1.4.1" class="anchored" data-anchor-id="python-rasterio"><span class="header-section-number">1.4.1</span> Python — <code>rasterio</code></h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rasterio</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Solo se leen metadatos (~KB); NO hay carga de píxeles en RAM</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> rasterio.<span class="bu">open</span>(<span class="st">"mde_antioquia_05m.tif"</span>) <span class="im">as</span> src:</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.meta)         <span class="co"># CRS, dtype, count, width, height, transform</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.width)        <span class="co"># columnas</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.height)       <span class="co"># filas</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.crs)          <span class="co"># sistema de referencia</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># La lectura real ocurre aquí:</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Se carga a RAM solo una ventana de 512 x 512 píxeles</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    window <span class="op">=</span> rasterio.windows.Window(col_off<span class="op">=</span><span class="dv">0</span>, row_off<span class="op">=</span><span class="dv">0</span>, width<span class="op">=</span><span class="dv">512</span>, height<span class="op">=</span><span class="dv">512</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    datos <span class="op">=</span> src.read(<span class="dv">1</span>, window<span class="op">=</span>window)   <span class="co"># array NumPy en memoria</span></span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="r-terra" class="level4" data-number="1.4.2">
+<h4 data-number="1.4.2" class="anchored" data-anchor-id="r-terra"><span class="header-section-number">1.4.2</span> R — <code>terra</code></h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Equivalente: solo metadatos, no píxeles</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>mde <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mde_antioquia_05m.tif"</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(mde)          <span class="co"># res, ext, crs, nrow, ncol, nlyr</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">inMemory</span>(mde)       <span class="co"># -&gt; FALSE: confirma que los datos NO están en RAM</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Carga explícita parcial (solo una región):</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>sub <span class="ot">&lt;-</span> <span class="fu">crop</span>(mde, <span class="fu">ext</span>(<span class="sc">-</span><span class="fl">75.5</span>, <span class="sc">-</span><span class="fl">75.0</span>, <span class="fl">6.0</span>, <span class="fl">6.5</span>))</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>valores <span class="ot">&lt;-</span> <span class="fu">values</span>(sub)   <span class="co"># ahora sí se transfieren los valores a RAM</span></span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<hr>
+</section>
+</section>
+<section id="por-qué-no-ocurre-oom" class="level3" data-number="1.5">
+<h3 data-number="1.5" class="anchored" data-anchor-id="por-qué-no-ocurre-oom"><span class="header-section-number">1.5</span> ¿Por qué no ocurre OOM?</h3>
+<p>El error <em>Out of Memory</em> se produciría únicamente si el sistema intentara cargar la totalidad de los 14 GB de valores de píxeles en RAM de manera simultánea. Dado que la apertura solo transfiere metadatos, el consumo de RAM en ese momento es <strong>despreciable</strong>.</p>
+<p>El procesamiento de rasters de gran tamaño se realiza mediante:</p>
+<ul>
+<li><strong>Iteración por bloques</strong> (<em>chunked processing</em>): procesar el raster en fragmentos que sí caben en RAM.</li>
+<li><strong>Operaciones algebraicas perezosas</strong> (<em>lazy evaluation</em>): en <code>terra</code>, expresiones como <code>mde * 2</code> construyen un grafo de operaciones que solo se ejecuta cuando se escribe a disco (<code>writeRaster()</code>), sin materializar el resultado completo en RAM.</li>
+<li><strong>Escritura directa a disco</strong>: el resultado se escribe bloque a bloque evitando acumular en RAM.</li>
+</ul>
+<hr>
+</section>
+</section>
+<section id="punto-2-sistemas-de-referencia-en-datos-legados" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="punto-2-sistemas-de-referencia-en-datos-legados"><span class="header-section-number">2</span> Punto 2 — Sistemas de Referencia en Datos Legados</h2>
+<section id="planteamiento-1" class="level3" data-number="2.1">
+<h3 data-number="2.1" class="anchored" data-anchor-id="planteamiento-1"><span class="header-section-number">2.1</span> Planteamiento</h3>
+<p>Al inspeccionar los metadatos de un mosaico de imágenes históricas del IGAC, se identifica mediante la cadena Proj4 que el CRS nativo corresponde al <strong>Datum Bogotá 1941</strong> (<code>+ellps=intl</code>). Se requiere ejecutar una operación de intersección espacial contra la base catastral actual de Bogotá, proyectada en <strong>MAGNA-SIRGAS Origen Nacional (EPSG:9377)</strong>. ¿Cuál es la implicación metodológica y cuál es el procedimiento obligatorio?</p>
+<hr>
+</section>
+<section id="implicación-metodológica-incompatibilidad-de-marcos-de-referencia" class="level3" data-number="2.2">
+<h3 data-number="2.2" class="anchored" data-anchor-id="implicación-metodológica-incompatibilidad-de-marcos-de-referencia"><span class="header-section-number">2.2</span> Implicación metodológica: incompatibilidad de marcos de referencia</h3>
+<p>El <strong>Datum Bogotá 1941</strong> y <strong>MAGNA-SIRGAS</strong> son marcos geodésicos <strong>fundamentalmente distintos</strong>:</p>
+<table class="caption-top table">
+<caption>Comparación entre los dos datums {tbl-cap-location='bottom'}</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Característica</th>
+<th>Datum Bogotá 1941</th>
+<th>MAGNA-SIRGAS / GRS80</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Elipsoide</strong></td>
+<td>Internacional de Hayford 1924 (<code>+ellps=intl</code>)</td>
+<td>GRS80</td>
+</tr>
+<tr class="even">
+<td><strong>Tipo</strong></td>
+<td>Datum local (ajuste local)</td>
+<td>Datum geocéntrico (ITRS)</td>
+</tr>
+<tr class="odd">
+<td><strong>Orientación</strong></td>
+<td>Ajustada al punto astronómico de La Paz</td>
+<td>Centro de masa de la Tierra</td>
+</tr>
+<tr class="even">
+<td><strong>Época de referencia</strong></td>
+<td>~1941</td>
+<td>1995.4 (SIRGAS)</td>
+</tr>
+<tr class="odd">
+<td><strong>Desplazamiento aprox.</strong></td>
+<td>—</td>
+<td>~3–4 m en X, ~11–13 m en Y respecto a Bogotá 1941</td>
+</tr>
+</tbody>
+</table>
+<p>La diferencia de posición horizontal entre ambos marcos puede superar los <strong>10–15 metros</strong> en el territorio colombiano. Para operaciones catastrales, donde la precisión requerida es del orden de centímetros a decímetros, esta discrepancia es <strong>inadmisible</strong> y produciría:</p>
+<ul>
+<li>Superposición incorrecta de geometrías.</li>
+<li>Errores sistemáticos en áreas calculadas.</li>
+<li>Atribución de predios a polígonos equivocados.</li>
+<li>Resultados de intersección espacialmente incoherentes.</li>
+</ul>
+<p>Ejecutar la intersección <strong>sin reproyectar</strong> equivale a superponer dos mapas impresos a escalas distintas y con orígenes distintos: la operación se completa computacionalmente, pero el resultado carece de validez geográfica.</p>
+<hr>
+</section>
+<section id="procedimiento-obligatorio-reproyección-con-transformación-de-datum" class="level3" data-number="2.3">
+<h3 data-number="2.3" class="anchored" data-anchor-id="procedimiento-obligatorio-reproyección-con-transformación-de-datum"><span class="header-section-number">2.3</span> Procedimiento obligatorio: reproyección con transformación de datum</h3>
+<p>Antes de cualquier operación de análisis espacial conjunto, la capa legada <strong>debe</strong> reproyectarse al CRS de referencia del proyecto (EPSG:9377), aplicando la <strong>transformación de datum correcta</strong> (no solo un cambio de proyección cartográfica).</p>
+<section id="paso-1-verificar-el-crs-nativo" class="level4" data-number="2.3.1">
+<h4 data-number="2.3.1" class="anchored" data-anchor-id="paso-1-verificar-el-crs-nativo"><span class="header-section-number">2.3.1</span> Paso 1 — Verificar el CRS nativo</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rasterio</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> rasterio.<span class="bu">open</span>(<span class="st">"mosaico_igac_historico.tif"</span>) <span class="im">as</span> src:</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.crs)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Resultado esperado: algo con +datum=bogota o +ellps=intl</span></span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>mosaico <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mosaico_igac_historico.tif"</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">crs</span>(mosaico, <span class="at">describe =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="paso-2-definir-el-crs-destino" class="level4" data-number="2.3.2">
+<h4 data-number="2.3.2" class="anchored" data-anchor-id="paso-2-definir-el-crs-destino"><span class="header-section-number">2.3.2</span> Paso 2 — Definir el CRS destino</h4>
+<p>El EPSG:9377 corresponde a <strong>MAGNA-SIRGAS / Origen-Nacional</strong>, la proyección oficial adoptada por el IGAC mediante Resolución 471 de 2020, vigente desde el 1° de enero de 2021. Su definición:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>crs_destino <span class="op">=</span> <span class="st">"EPSG:9377"</span></span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>crs_destino <span class="ot">&lt;-</span> <span class="st">"EPSG:9377"</span></span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="paso-3-reproyectar-con-transformación-de-datum" class="level4" data-number="2.3.3">
+<h4 data-number="2.3.3" class="anchored" data-anchor-id="paso-3-reproyectar-con-transformación-de-datum"><span class="header-section-number">2.3.3</span> Paso 3 — Reproyectar con transformación de datum</h4>
+<p>La reproyección debe incluir la <strong>transformación entre datums</strong> (corrimiento de datum), no solo la conversión de parámetros de proyección. GDAL/PROJ maneja esto mediante grillas de transformación NTv2 cuando están disponibles, o mediante transformaciones de 7 parámetros (Helmert/Bursa-Wolf).</p>
+<section id="python-rasterio-gdalwarp" class="level5" data-number="2.3.3.1">
+<h5 data-number="2.3.3.1" class="anchored" data-anchor-id="python-rasterio-gdalwarp"><span class="header-section-number">2.3.3.1</span> Python — <code>rasterio</code> + <code>gdalwarp</code></h5>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> subprocess</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Usando gdalwarp con transformación de datum explícita</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>subprocess.run([</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"gdalwarp"</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-s_srs"</span>, <span class="st">"EPSG:4218"</span>,   <span class="co"># Bogotá 1941 geográfico</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-t_srs"</span>, <span class="st">"EPSG:9377"</span>,   <span class="co"># MAGNA-SIRGAS Origen Nacional</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-r"</span>, <span class="st">"bilinear"</span>,        <span class="co"># remuestreo bilineal para raster continuo</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-of"</span>, <span class="st">"GTiff"</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"mosaico_igac_historico.tif"</span>,</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"mosaico_reproyectado_EPSG9377.tif"</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>])</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="r-terra-1" class="level5" data-number="2.3.3.2">
+<h5 data-number="2.3.3.2" class="anchored" data-anchor-id="r-terra-1"><span class="header-section-number">2.3.3.2</span> R — <code>terra</code></h5>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>mosaico <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mosaico_igac_historico.tif"</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Reproyección con transformación de datum</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>mosaico_reproyectado <span class="ot">&lt;-</span> <span class="fu">project</span>(</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  mosaico,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">y      =</span> <span class="st">"EPSG:9377"</span>,</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">"bilinear"</span>   <span class="co"># bilinear para imágenes continuas; "near" para categóricas</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="fu">writeRaster</span>(mosaico_reproyectado,</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"mosaico_reproyectado_EPSG9377.tif"</span>,</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>            <span class="at">overwrite =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+</section>
+<section id="paso-4-verificar-el-resultado" class="level4" data-number="2.3.4">
+<h4 data-number="2.3.4" class="anchored" data-anchor-id="paso-4-verificar-el-resultado"><span class="header-section-number">2.3.4</span> Paso 4 — Verificar el resultado</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Código</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>resultado <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mosaico_reproyectado_EPSG9377.tif"</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">crs</span>(resultado, <span class="at">describe =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Debe mostrar: MAGNA-SIRGAS / Origen-Nacional | EPSG:9377</span></span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<hr>
+</section>
+</section>
+<section id="consideraciones-adicionales-de-calidad" class="level3" data-number="2.4">
+<h3 data-number="2.4" class="anchored" data-anchor-id="consideraciones-adicionales-de-calidad"><span class="header-section-number">2.4</span> Consideraciones adicionales de calidad</h3>
+<ul>
+<li><strong>Método de remuestreo</strong>: para imágenes de valores continuos (reflectancia, elevación) se usa interpolación <strong>bilineal</strong> o <strong>bicúbica</strong>. Para capas categóricas (cobertura, clasificación) se usa <strong>vecino más cercano</strong> (<em>nearest neighbor</em>) para no alterar las clases.</li>
+<li><strong>Resolución de salida</strong>: al reproyectar, la resolución del píxel puede cambiar ligeramente. Es recomendable especificar explícitamente la resolución objetivo con <code>-tr</code> en <code>gdalwarp</code> o <code>res =</code> en <code>terra::project()</code>.</li>
+<li><strong>Documentar la transformación</strong>: registrar en los metadatos del proyecto la transformación aplicada (parámetros Helmert o grilla NTv2 utilizada) para garantizar la trazabilidad del procesamiento.</li>
+</ul>
+<hr>
+</section>
+</section>
+<section id="referencias" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="referencias"><span class="header-section-number">3</span> Referencias</h2>
+<ul>
+<li>IGAC (2020). <em>Resolución 471 de 2020</em>. Instituto Geográfico Agustín Codazzi. Adopción del sistema MAGNA-SIRGAS / Origen Nacional (EPSG:9377).</li>
+<li>GDAL/OGR Contributors (2024). <em>GDAL documentation</em>. Open Source Geospatial Foundation. <a href="https://gdal.org" class="uri">https://gdal.org</a></li>
+<li>Gillies, S. et al.&nbsp;(2023). <em>Rasterio: geospatial raster I/O for Python</em>. Mapbox. <a href="https://rasterio.readthedocs.io" class="uri">https://rasterio.readthedocs.io</a></li>
+<li>Hijmans, R. J. (2024). <em>terra: Spatial Data Analysis</em>. R package version 1.7. <a href="https://rspatial.github.io/terra/" class="uri">https://rspatial.github.io/terra/</a></li>
+<li>Evenden, G. I. &amp; PROJ Contributors (2024). <em>PROJ coordinate transformation software library</em>. <a href="https://proj.org" class="uri">https://proj.org</a></li>
+</ul>
+<!-- -->
+
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiado");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiado");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Ejecutar el código</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Fundamentos ráster"</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="an">author:</span><span class="co"> "Valentina Ramírez Loaiza"</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> today</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="an">lang:</span><span class="co"> es</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="an">format:</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">  html:</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">    toc: true</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">    toc-depth: 3</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co">    toc-title: "Contenido"</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">    theme: cosmo</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">    highlight-style: github</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">    code-fold: true</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co">    code-tools: true</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="co">    number-sections: true</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="co">    fig-align: center</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="co">  pdf:</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="co">    toc: true</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="co">    toc-depth: 3</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="co">    number-sections: true</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="co">    colorlinks: true</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a><span class="co">    geometry: margin=2.5cm</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="co">    fontsize: 11pt</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a><span class="an">execute:</span></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="co">  echo: true</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a><span class="co">  eval: false</span></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a><span class="co">  warning: false</span></span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a><span class="co">  message: false</span></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## Punto 1 — Análisis de Metadatos y Gestión de Memoria</span></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a><span class="fu">### Planteamiento</span></span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a>Se dispone de un Modelo Digital de Elevación (MDE) de alta resolución (0.5 m) que cubre</span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a>la extensión completa del departamento de Antioquia, con un tamaño físico en disco de</span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a>**14 GB**. La estación de trabajo cuenta con **8 GB de RAM**. La pregunta es: ¿por qué</span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a>comandos como <span class="in">`rasterio.open()`</span> (Python), <span class="in">`rast()`</span> (R) o <span class="in">`Raster()`</span> (Julia) **no**</span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a>generan un error de *Out of Memory* (OOM)? ¿Qué información se transfiere realmente a</span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>la memoria volátil en esa primera instrucción?</span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a><span class="fu">### Explicación técnica: lectura diferida (*lazy loading*)</span></span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a>Todos los entornos modernos de procesamiento raster implementan una estrategia conocida</span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a>como **lectura diferida** (*lazy loading* o *deferred reading*). Esto significa que la</span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a>instrucción de apertura **no** carga los valores de los píxeles en RAM; en cambio,</span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a>establece una conexión lógica con el archivo en disco y transfiere únicamente los</span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a>**metadatos** del dataset.</span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a><span class="fu">#### ¿Qué se transfiere realmente a memoria RAM al abrir el archivo?</span></span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-56"><a href="#cb10-56" aria-hidden="true" tabindex="-1"></a>La instrucción de apertura carga en memoria únicamente la **cabecera del archivo**</span>
+<span id="cb10-57"><a href="#cb10-57" aria-hidden="true" tabindex="-1"></a>(*file header*), que contiene:</span>
+<span id="cb10-58"><a href="#cb10-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-59"><a href="#cb10-59" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Componente <span class="pp">|</span> Descripción <span class="pp">|</span></span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Dimensiones** <span class="pp">|</span> Número de filas, columnas y bandas <span class="pp">|</span></span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Extensión espacial** <span class="pp">|</span> Bounding box (xmin, xmax, ymin, ymax) <span class="pp">|</span></span>
+<span id="cb10-63"><a href="#cb10-63" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Resolución** <span class="pp">|</span> Tamaño de celda en X e Y (0.5 m × 0.5 m) <span class="pp">|</span></span>
+<span id="cb10-64"><a href="#cb10-64" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **CRS / Proyección** <span class="pp">|</span> Sistema de referencia de coordenadas <span class="pp">|</span></span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Tipo de dato** <span class="pp">|</span> Float32, Int16, UInt8, etc. <span class="pp">|</span></span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Nodata value** <span class="pp">|</span> Valor centinela para celdas sin datos <span class="pp">|</span></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Metadatos GDAL** <span class="pp">|</span> Offsets de bloques internos, compresión, etc. <span class="pp">|</span></span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Descriptor de archivo** <span class="pp">|</span> Puntero al archivo en disco (file handle) <span class="pp">|</span></span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a>: Información transferida a RAM durante la apertura del archivo {tbl-cap-location="bottom"}</span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a>En términos de tamaño, este bloque de metadatos ocupa típicamente **unos pocos</span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a>kilobytes**, sin importar que el raster pese 14 GB.</span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-75"><a href="#cb10-75" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-76"><a href="#cb10-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-77"><a href="#cb10-77" aria-hidden="true" tabindex="-1"></a><span class="fu">### Mecanismo subyacente: GDAL y el mapeo de bloques</span></span>
+<span id="cb10-78"><a href="#cb10-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-79"><a href="#cb10-79" aria-hidden="true" tabindex="-1"></a>Los tres entornos (Python con <span class="in">`rasterio`</span>, R con <span class="in">`terra`</span>/<span class="in">`raster`</span>, Julia con <span class="in">`ArchGDAL`</span>)</span>
+<span id="cb10-80"><a href="#cb10-80" aria-hidden="true" tabindex="-1"></a>se apoyan en la biblioteca **GDAL** (*Geospatial Data Abstraction Library*), que actúa</span>
+<span id="cb10-81"><a href="#cb10-81" aria-hidden="true" tabindex="-1"></a>como capa de abstracción entre el archivo y el lenguaje.</span>
+<span id="cb10-82"><a href="#cb10-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-83"><a href="#cb10-83" aria-hidden="true" tabindex="-1"></a>GDAL organiza los datos de píxeles en **bloques internos** (*tiles* o *strips*).</span>
+<span id="cb10-84"><a href="#cb10-84" aria-hidden="true" tabindex="-1"></a>Cuando el usuario solicita explícitamente una región de datos —mediante operaciones como</span>
+<span id="cb10-85"><a href="#cb10-85" aria-hidden="true" tabindex="-1"></a><span class="in">`read()`</span>, <span class="in">`crop()`</span>, <span class="in">`extract()`</span>, o indexación— GDAL:</span>
+<span id="cb10-86"><a href="#cb10-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-87"><a href="#cb10-87" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Calcula qué bloques contienen los píxeles requeridos.</span>
+<span id="cb10-88"><a href="#cb10-88" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Lee **solo esos bloques** desde disco hacia RAM.</span>
+<span id="cb10-89"><a href="#cb10-89" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>Los devuelve como un arreglo numérico en memoria.</span>
+<span id="cb10-90"><a href="#cb10-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-91"><a href="#cb10-91" aria-hidden="true" tabindex="-1"></a>Este modelo se denomina **lectura por bloques bajo demanda** y es la razón fundamental</span>
+<span id="cb10-92"><a href="#cb10-92" aria-hidden="true" tabindex="-1"></a>por la que un archivo de 14 GB puede operarse desde una máquina con 8 GB de RAM.</span>
+<span id="cb10-93"><a href="#cb10-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-94"><a href="#cb10-94" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-95"><a href="#cb10-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-96"><a href="#cb10-96" aria-hidden="true" tabindex="-1"></a><span class="fu">### Demostración conceptual en los tres lenguajes</span></span>
+<span id="cb10-97"><a href="#cb10-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-98"><a href="#cb10-98" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Python — `rasterio`</span></span>
+<span id="cb10-99"><a href="#cb10-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-102"><a href="#cb10-102" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-103"><a href="#cb10-103" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-104"><a href="#cb10-104" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rasterio</span>
+<span id="cb10-105"><a href="#cb10-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-106"><a href="#cb10-106" aria-hidden="true" tabindex="-1"></a><span class="co"># Solo se leen metadatos (~KB); NO hay carga de píxeles en RAM</span></span>
+<span id="cb10-107"><a href="#cb10-107" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> rasterio.<span class="bu">open</span>(<span class="st">"mde_antioquia_05m.tif"</span>) <span class="im">as</span> src:</span>
+<span id="cb10-108"><a href="#cb10-108" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.meta)         <span class="co"># CRS, dtype, count, width, height, transform</span></span>
+<span id="cb10-109"><a href="#cb10-109" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.width)        <span class="co"># columnas</span></span>
+<span id="cb10-110"><a href="#cb10-110" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.height)       <span class="co"># filas</span></span>
+<span id="cb10-111"><a href="#cb10-111" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.crs)          <span class="co"># sistema de referencia</span></span>
+<span id="cb10-112"><a href="#cb10-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-113"><a href="#cb10-113" aria-hidden="true" tabindex="-1"></a>    <span class="co"># La lectura real ocurre aquí:</span></span>
+<span id="cb10-114"><a href="#cb10-114" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Se carga a RAM solo una ventana de 512 x 512 píxeles</span></span>
+<span id="cb10-115"><a href="#cb10-115" aria-hidden="true" tabindex="-1"></a>    window <span class="op">=</span> rasterio.windows.Window(col_off<span class="op">=</span><span class="dv">0</span>, row_off<span class="op">=</span><span class="dv">0</span>, width<span class="op">=</span><span class="dv">512</span>, height<span class="op">=</span><span class="dv">512</span>)</span>
+<span id="cb10-116"><a href="#cb10-116" aria-hidden="true" tabindex="-1"></a>    datos <span class="op">=</span> src.read(<span class="dv">1</span>, window<span class="op">=</span>window)   <span class="co"># array NumPy en memoria</span></span>
+<span id="cb10-117"><a href="#cb10-117" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-118"><a href="#cb10-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-119"><a href="#cb10-119" aria-hidden="true" tabindex="-1"></a><span class="fu">#### R — `terra`</span></span>
+<span id="cb10-120"><a href="#cb10-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-123"><a href="#cb10-123" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-124"><a href="#cb10-124" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-125"><a href="#cb10-125" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb10-126"><a href="#cb10-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-127"><a href="#cb10-127" aria-hidden="true" tabindex="-1"></a><span class="co"># Equivalente: solo metadatos, no píxeles</span></span>
+<span id="cb10-128"><a href="#cb10-128" aria-hidden="true" tabindex="-1"></a>mde <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mde_antioquia_05m.tif"</span>)</span>
+<span id="cb10-129"><a href="#cb10-129" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(mde)          <span class="co"># res, ext, crs, nrow, ncol, nlyr</span></span>
+<span id="cb10-130"><a href="#cb10-130" aria-hidden="true" tabindex="-1"></a><span class="fu">inMemory</span>(mde)       <span class="co"># -&gt; FALSE: confirma que los datos NO están en RAM</span></span>
+<span id="cb10-131"><a href="#cb10-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-132"><a href="#cb10-132" aria-hidden="true" tabindex="-1"></a><span class="co"># Carga explícita parcial (solo una región):</span></span>
+<span id="cb10-133"><a href="#cb10-133" aria-hidden="true" tabindex="-1"></a>sub <span class="ot">&lt;-</span> <span class="fu">crop</span>(mde, <span class="fu">ext</span>(<span class="sc">-</span><span class="fl">75.5</span>, <span class="sc">-</span><span class="fl">75.0</span>, <span class="fl">6.0</span>, <span class="fl">6.5</span>))</span>
+<span id="cb10-134"><a href="#cb10-134" aria-hidden="true" tabindex="-1"></a>valores <span class="ot">&lt;-</span> <span class="fu">values</span>(sub)   <span class="co"># ahora sí se transfieren los valores a RAM</span></span>
+<span id="cb10-135"><a href="#cb10-135" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-136"><a href="#cb10-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-137"><a href="#cb10-137" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-138"><a href="#cb10-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-139"><a href="#cb10-139" aria-hidden="true" tabindex="-1"></a><span class="fu">### ¿Por qué no ocurre OOM?</span></span>
+<span id="cb10-140"><a href="#cb10-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-141"><a href="#cb10-141" aria-hidden="true" tabindex="-1"></a>El error *Out of Memory* se produciría únicamente si el sistema intentara cargar la</span>
+<span id="cb10-142"><a href="#cb10-142" aria-hidden="true" tabindex="-1"></a>totalidad de los 14 GB de valores de píxeles en RAM de manera simultánea. Dado que la</span>
+<span id="cb10-143"><a href="#cb10-143" aria-hidden="true" tabindex="-1"></a>apertura solo transfiere metadatos, el consumo de RAM en ese momento es **despreciable**.</span>
+<span id="cb10-144"><a href="#cb10-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-145"><a href="#cb10-145" aria-hidden="true" tabindex="-1"></a>El procesamiento de rasters de gran tamaño se realiza mediante:</span>
+<span id="cb10-146"><a href="#cb10-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-147"><a href="#cb10-147" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Iteración por bloques** (*chunked processing*): procesar el raster en fragmentos</span>
+<span id="cb10-148"><a href="#cb10-148" aria-hidden="true" tabindex="-1"></a>  que sí caben en RAM.</span>
+<span id="cb10-149"><a href="#cb10-149" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Operaciones algebraicas perezosas** (*lazy evaluation*): en <span class="in">`terra`</span>, expresiones</span>
+<span id="cb10-150"><a href="#cb10-150" aria-hidden="true" tabindex="-1"></a>  como <span class="in">`mde * 2`</span> construyen un grafo de operaciones que solo se ejecuta cuando se</span>
+<span id="cb10-151"><a href="#cb10-151" aria-hidden="true" tabindex="-1"></a>  escribe a disco (<span class="in">`writeRaster()`</span>), sin materializar el resultado completo en RAM.</span>
+<span id="cb10-152"><a href="#cb10-152" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Escritura directa a disco**: el resultado se escribe bloque a bloque evitando</span>
+<span id="cb10-153"><a href="#cb10-153" aria-hidden="true" tabindex="-1"></a>  acumular en RAM.</span>
+<span id="cb10-154"><a href="#cb10-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-155"><a href="#cb10-155" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-156"><a href="#cb10-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-157"><a href="#cb10-157" aria-hidden="true" tabindex="-1"></a><span class="fu">## Punto 2 — Sistemas de Referencia en Datos Legados</span></span>
+<span id="cb10-158"><a href="#cb10-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-159"><a href="#cb10-159" aria-hidden="true" tabindex="-1"></a><span class="fu">### Planteamiento</span></span>
+<span id="cb10-160"><a href="#cb10-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-161"><a href="#cb10-161" aria-hidden="true" tabindex="-1"></a>Al inspeccionar los metadatos de un mosaico de imágenes históricas del IGAC, se</span>
+<span id="cb10-162"><a href="#cb10-162" aria-hidden="true" tabindex="-1"></a>identifica mediante la cadena Proj4 que el CRS nativo corresponde al **Datum Bogotá</span>
+<span id="cb10-163"><a href="#cb10-163" aria-hidden="true" tabindex="-1"></a>1941** (<span class="in">`+ellps=intl`</span>). Se requiere ejecutar una operación de intersección espacial</span>
+<span id="cb10-164"><a href="#cb10-164" aria-hidden="true" tabindex="-1"></a>contra la base catastral actual de Bogotá, proyectada en **MAGNA-SIRGAS Origen Nacional</span>
+<span id="cb10-165"><a href="#cb10-165" aria-hidden="true" tabindex="-1"></a>(EPSG:9377)**. ¿Cuál es la implicación metodológica y cuál es el procedimiento</span>
+<span id="cb10-166"><a href="#cb10-166" aria-hidden="true" tabindex="-1"></a>obligatorio?</span>
+<span id="cb10-167"><a href="#cb10-167" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-168"><a href="#cb10-168" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-169"><a href="#cb10-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-170"><a href="#cb10-170" aria-hidden="true" tabindex="-1"></a><span class="fu">### Implicación metodológica: incompatibilidad de marcos de referencia</span></span>
+<span id="cb10-171"><a href="#cb10-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-172"><a href="#cb10-172" aria-hidden="true" tabindex="-1"></a>El **Datum Bogotá 1941** y **MAGNA-SIRGAS** son marcos geodésicos **fundamentalmente</span>
+<span id="cb10-173"><a href="#cb10-173" aria-hidden="true" tabindex="-1"></a>distintos**:</span>
+<span id="cb10-174"><a href="#cb10-174" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-175"><a href="#cb10-175" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Característica <span class="pp">|</span> Datum Bogotá 1941 <span class="pp">|</span> MAGNA-SIRGAS / GRS80 <span class="pp">|</span></span>
+<span id="cb10-176"><a href="#cb10-176" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb10-177"><a href="#cb10-177" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Elipsoide** <span class="pp">|</span> Internacional de Hayford 1924 (<span class="in">`+ellps=intl`</span>) <span class="pp">|</span> GRS80 <span class="pp">|</span></span>
+<span id="cb10-178"><a href="#cb10-178" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Tipo** <span class="pp">|</span> Datum local (ajuste local) <span class="pp">|</span> Datum geocéntrico (ITRS) <span class="pp">|</span></span>
+<span id="cb10-179"><a href="#cb10-179" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Orientación** <span class="pp">|</span> Ajustada al punto astronómico de La Paz <span class="pp">|</span> Centro de masa de la Tierra <span class="pp">|</span></span>
+<span id="cb10-180"><a href="#cb10-180" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Época de referencia** <span class="pp">|</span> ~1941 <span class="pp">|</span> 1995.4 (SIRGAS) <span class="pp">|</span></span>
+<span id="cb10-181"><a href="#cb10-181" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Desplazamiento aprox.** <span class="pp">|</span> — <span class="pp">|</span> ~3–4 m en X, ~11–13 m en Y respecto a Bogotá 1941 <span class="pp">|</span></span>
+<span id="cb10-182"><a href="#cb10-182" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-183"><a href="#cb10-183" aria-hidden="true" tabindex="-1"></a>: Comparación entre los dos datums {tbl-cap-location="bottom"}</span>
+<span id="cb10-184"><a href="#cb10-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-185"><a href="#cb10-185" aria-hidden="true" tabindex="-1"></a>La diferencia de posición horizontal entre ambos marcos puede superar los **10–15</span>
+<span id="cb10-186"><a href="#cb10-186" aria-hidden="true" tabindex="-1"></a>metros** en el territorio colombiano. Para operaciones catastrales, donde la precisión</span>
+<span id="cb10-187"><a href="#cb10-187" aria-hidden="true" tabindex="-1"></a>requerida es del orden de centímetros a decímetros, esta discrepancia es **inadmisible**</span>
+<span id="cb10-188"><a href="#cb10-188" aria-hidden="true" tabindex="-1"></a>y produciría:</span>
+<span id="cb10-189"><a href="#cb10-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-190"><a href="#cb10-190" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Superposición incorrecta de geometrías.</span>
+<span id="cb10-191"><a href="#cb10-191" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Errores sistemáticos en áreas calculadas.</span>
+<span id="cb10-192"><a href="#cb10-192" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Atribución de predios a polígonos equivocados.</span>
+<span id="cb10-193"><a href="#cb10-193" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Resultados de intersección espacialmente incoherentes.</span>
+<span id="cb10-194"><a href="#cb10-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-195"><a href="#cb10-195" aria-hidden="true" tabindex="-1"></a>Ejecutar la intersección **sin reproyectar** equivale a superponer dos mapas impresos a</span>
+<span id="cb10-196"><a href="#cb10-196" aria-hidden="true" tabindex="-1"></a>escalas distintas y con orígenes distintos: la operación se completa computacionalmente,</span>
+<span id="cb10-197"><a href="#cb10-197" aria-hidden="true" tabindex="-1"></a>pero el resultado carece de validez geográfica.</span>
+<span id="cb10-198"><a href="#cb10-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-199"><a href="#cb10-199" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-200"><a href="#cb10-200" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-201"><a href="#cb10-201" aria-hidden="true" tabindex="-1"></a><span class="fu">### Procedimiento obligatorio: reproyección con transformación de datum</span></span>
+<span id="cb10-202"><a href="#cb10-202" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-203"><a href="#cb10-203" aria-hidden="true" tabindex="-1"></a>Antes de cualquier operación de análisis espacial conjunto, la capa legada **debe**</span>
+<span id="cb10-204"><a href="#cb10-204" aria-hidden="true" tabindex="-1"></a>reproyectarse al CRS de referencia del proyecto (EPSG:9377), aplicando la</span>
+<span id="cb10-205"><a href="#cb10-205" aria-hidden="true" tabindex="-1"></a>**transformación de datum correcta** (no solo un cambio de proyección cartográfica).</span>
+<span id="cb10-206"><a href="#cb10-206" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-207"><a href="#cb10-207" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Paso 1 — Verificar el CRS nativo</span></span>
+<span id="cb10-208"><a href="#cb10-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-211"><a href="#cb10-211" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-212"><a href="#cb10-212" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-213"><a href="#cb10-213" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rasterio</span>
+<span id="cb10-214"><a href="#cb10-214" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-215"><a href="#cb10-215" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> rasterio.<span class="bu">open</span>(<span class="st">"mosaico_igac_historico.tif"</span>) <span class="im">as</span> src:</span>
+<span id="cb10-216"><a href="#cb10-216" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(src.crs)</span>
+<span id="cb10-217"><a href="#cb10-217" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Resultado esperado: algo con +datum=bogota o +ellps=intl</span></span>
+<span id="cb10-218"><a href="#cb10-218" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-219"><a href="#cb10-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-222"><a href="#cb10-222" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-223"><a href="#cb10-223" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-224"><a href="#cb10-224" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb10-225"><a href="#cb10-225" aria-hidden="true" tabindex="-1"></a>mosaico <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mosaico_igac_historico.tif"</span>)</span>
+<span id="cb10-226"><a href="#cb10-226" aria-hidden="true" tabindex="-1"></a><span class="fu">crs</span>(mosaico, <span class="at">describe =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb10-227"><a href="#cb10-227" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-228"><a href="#cb10-228" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-229"><a href="#cb10-229" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Paso 2 — Definir el CRS destino</span></span>
+<span id="cb10-230"><a href="#cb10-230" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-231"><a href="#cb10-231" aria-hidden="true" tabindex="-1"></a>El EPSG:9377 corresponde a **MAGNA-SIRGAS / Origen-Nacional**, la proyección oficial</span>
+<span id="cb10-232"><a href="#cb10-232" aria-hidden="true" tabindex="-1"></a>adoptada por el IGAC mediante Resolución 471 de 2020, vigente desde el 1° de enero de</span>
+<span id="cb10-233"><a href="#cb10-233" aria-hidden="true" tabindex="-1"></a><span class="ss">2021. </span>Su definición:</span>
+<span id="cb10-234"><a href="#cb10-234" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-237"><a href="#cb10-237" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-238"><a href="#cb10-238" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-239"><a href="#cb10-239" aria-hidden="true" tabindex="-1"></a>crs_destino <span class="op">=</span> <span class="st">"EPSG:9377"</span></span>
+<span id="cb10-240"><a href="#cb10-240" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-241"><a href="#cb10-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-244"><a href="#cb10-244" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-245"><a href="#cb10-245" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-246"><a href="#cb10-246" aria-hidden="true" tabindex="-1"></a>crs_destino <span class="ot">&lt;-</span> <span class="st">"EPSG:9377"</span></span>
+<span id="cb10-247"><a href="#cb10-247" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-248"><a href="#cb10-248" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-249"><a href="#cb10-249" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Paso 3 — Reproyectar con transformación de datum</span></span>
+<span id="cb10-250"><a href="#cb10-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-251"><a href="#cb10-251" aria-hidden="true" tabindex="-1"></a>La reproyección debe incluir la **transformación entre datums** (corrimiento de datum),</span>
+<span id="cb10-252"><a href="#cb10-252" aria-hidden="true" tabindex="-1"></a>no solo la conversión de parámetros de proyección. GDAL/PROJ maneja esto mediante</span>
+<span id="cb10-253"><a href="#cb10-253" aria-hidden="true" tabindex="-1"></a>grillas de transformación NTv2 cuando están disponibles, o mediante transformaciones</span>
+<span id="cb10-254"><a href="#cb10-254" aria-hidden="true" tabindex="-1"></a>de 7 parámetros (Helmert/Bursa-Wolf).</span>
+<span id="cb10-255"><a href="#cb10-255" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-256"><a href="#cb10-256" aria-hidden="true" tabindex="-1"></a><span class="fu">##### Python — `rasterio` + `gdalwarp`</span></span>
+<span id="cb10-257"><a href="#cb10-257" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-260"><a href="#cb10-260" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-261"><a href="#cb10-261" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-262"><a href="#cb10-262" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> subprocess</span>
+<span id="cb10-263"><a href="#cb10-263" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-264"><a href="#cb10-264" aria-hidden="true" tabindex="-1"></a><span class="co"># Usando gdalwarp con transformación de datum explícita</span></span>
+<span id="cb10-265"><a href="#cb10-265" aria-hidden="true" tabindex="-1"></a>subprocess.run([</span>
+<span id="cb10-266"><a href="#cb10-266" aria-hidden="true" tabindex="-1"></a>    <span class="st">"gdalwarp"</span>,</span>
+<span id="cb10-267"><a href="#cb10-267" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-s_srs"</span>, <span class="st">"EPSG:4218"</span>,   <span class="co"># Bogotá 1941 geográfico</span></span>
+<span id="cb10-268"><a href="#cb10-268" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-t_srs"</span>, <span class="st">"EPSG:9377"</span>,   <span class="co"># MAGNA-SIRGAS Origen Nacional</span></span>
+<span id="cb10-269"><a href="#cb10-269" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-r"</span>, <span class="st">"bilinear"</span>,        <span class="co"># remuestreo bilineal para raster continuo</span></span>
+<span id="cb10-270"><a href="#cb10-270" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-of"</span>, <span class="st">"GTiff"</span>,</span>
+<span id="cb10-271"><a href="#cb10-271" aria-hidden="true" tabindex="-1"></a>    <span class="st">"mosaico_igac_historico.tif"</span>,</span>
+<span id="cb10-272"><a href="#cb10-272" aria-hidden="true" tabindex="-1"></a>    <span class="st">"mosaico_reproyectado_EPSG9377.tif"</span></span>
+<span id="cb10-273"><a href="#cb10-273" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb10-274"><a href="#cb10-274" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-275"><a href="#cb10-275" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-276"><a href="#cb10-276" aria-hidden="true" tabindex="-1"></a><span class="fu">##### R — `terra`</span></span>
+<span id="cb10-277"><a href="#cb10-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-280"><a href="#cb10-280" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-281"><a href="#cb10-281" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-282"><a href="#cb10-282" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb10-283"><a href="#cb10-283" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-284"><a href="#cb10-284" aria-hidden="true" tabindex="-1"></a>mosaico <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mosaico_igac_historico.tif"</span>)</span>
+<span id="cb10-285"><a href="#cb10-285" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-286"><a href="#cb10-286" aria-hidden="true" tabindex="-1"></a><span class="co"># Reproyección con transformación de datum</span></span>
+<span id="cb10-287"><a href="#cb10-287" aria-hidden="true" tabindex="-1"></a>mosaico_reproyectado <span class="ot">&lt;-</span> <span class="fu">project</span>(</span>
+<span id="cb10-288"><a href="#cb10-288" aria-hidden="true" tabindex="-1"></a>  mosaico,</span>
+<span id="cb10-289"><a href="#cb10-289" aria-hidden="true" tabindex="-1"></a>  <span class="at">y      =</span> <span class="st">"EPSG:9377"</span>,</span>
+<span id="cb10-290"><a href="#cb10-290" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">"bilinear"</span>   <span class="co"># bilinear para imágenes continuas; "near" para categóricas</span></span>
+<span id="cb10-291"><a href="#cb10-291" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-292"><a href="#cb10-292" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-293"><a href="#cb10-293" aria-hidden="true" tabindex="-1"></a><span class="fu">writeRaster</span>(mosaico_reproyectado,</span>
+<span id="cb10-294"><a href="#cb10-294" aria-hidden="true" tabindex="-1"></a>            <span class="st">"mosaico_reproyectado_EPSG9377.tif"</span>,</span>
+<span id="cb10-295"><a href="#cb10-295" aria-hidden="true" tabindex="-1"></a>            <span class="at">overwrite =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb10-296"><a href="#cb10-296" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-297"><a href="#cb10-297" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-298"><a href="#cb10-298" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Paso 4 — Verificar el resultado</span></span>
+<span id="cb10-299"><a href="#cb10-299" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-302"><a href="#cb10-302" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-303"><a href="#cb10-303" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-304"><a href="#cb10-304" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(terra)</span>
+<span id="cb10-305"><a href="#cb10-305" aria-hidden="true" tabindex="-1"></a>resultado <span class="ot">&lt;-</span> <span class="fu">rast</span>(<span class="st">"mosaico_reproyectado_EPSG9377.tif"</span>)</span>
+<span id="cb10-306"><a href="#cb10-306" aria-hidden="true" tabindex="-1"></a><span class="fu">crs</span>(resultado, <span class="at">describe =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb10-307"><a href="#cb10-307" aria-hidden="true" tabindex="-1"></a><span class="co"># Debe mostrar: MAGNA-SIRGAS / Origen-Nacional | EPSG:9377</span></span>
+<span id="cb10-308"><a href="#cb10-308" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-309"><a href="#cb10-309" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-310"><a href="#cb10-310" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-311"><a href="#cb10-311" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-312"><a href="#cb10-312" aria-hidden="true" tabindex="-1"></a><span class="fu">### Consideraciones adicionales de calidad</span></span>
+<span id="cb10-313"><a href="#cb10-313" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-314"><a href="#cb10-314" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Método de remuestreo**: para imágenes de valores continuos (reflectancia, elevación)</span>
+<span id="cb10-315"><a href="#cb10-315" aria-hidden="true" tabindex="-1"></a>  se usa interpolación **bilineal** o **bicúbica**. Para capas categóricas (cobertura,</span>
+<span id="cb10-316"><a href="#cb10-316" aria-hidden="true" tabindex="-1"></a>  clasificación) se usa **vecino más cercano** (*nearest neighbor*) para no alterar las</span>
+<span id="cb10-317"><a href="#cb10-317" aria-hidden="true" tabindex="-1"></a>  clases.</span>
+<span id="cb10-318"><a href="#cb10-318" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Resolución de salida**: al reproyectar, la resolución del píxel puede cambiar</span>
+<span id="cb10-319"><a href="#cb10-319" aria-hidden="true" tabindex="-1"></a>  ligeramente. Es recomendable especificar explícitamente la resolución objetivo con</span>
+<span id="cb10-320"><a href="#cb10-320" aria-hidden="true" tabindex="-1"></a>  <span class="in">`-tr`</span> en <span class="in">`gdalwarp`</span> o <span class="in">`res =`</span> en <span class="in">`terra::project()`</span>.</span>
+<span id="cb10-321"><a href="#cb10-321" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Documentar la transformación**: registrar en los metadatos del proyecto la</span>
+<span id="cb10-322"><a href="#cb10-322" aria-hidden="true" tabindex="-1"></a>  transformación aplicada (parámetros Helmert o grilla NTv2 utilizada) para garantizar</span>
+<span id="cb10-323"><a href="#cb10-323" aria-hidden="true" tabindex="-1"></a>  la trazabilidad del procesamiento.</span>
+<span id="cb10-324"><a href="#cb10-324" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-325"><a href="#cb10-325" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb10-326"><a href="#cb10-326" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-327"><a href="#cb10-327" aria-hidden="true" tabindex="-1"></a><span class="fu">## Referencias</span></span>
+<span id="cb10-328"><a href="#cb10-328" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-329"><a href="#cb10-329" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>IGAC (2020). *Resolución 471 de 2020*. Instituto Geográfico Agustín Codazzi. Adopción</span>
+<span id="cb10-330"><a href="#cb10-330" aria-hidden="true" tabindex="-1"></a>  del sistema MAGNA-SIRGAS / Origen Nacional (EPSG:9377).</span>
+<span id="cb10-331"><a href="#cb10-331" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>GDAL/OGR Contributors (2024). *GDAL documentation*. Open Source Geospatial Foundation.</span>
+<span id="cb10-332"><a href="#cb10-332" aria-hidden="true" tabindex="-1"></a>  <span class="ot">&lt;https://gdal.org&gt;</span></span>
+<span id="cb10-333"><a href="#cb10-333" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Gillies, S. et al. (2023). *Rasterio: geospatial raster I/O for Python*. Mapbox.</span>
+<span id="cb10-334"><a href="#cb10-334" aria-hidden="true" tabindex="-1"></a>  <span class="ot">&lt;https://rasterio.readthedocs.io&gt;</span></span>
+<span id="cb10-335"><a href="#cb10-335" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Hijmans, R. J. (2024). *terra: Spatial Data Analysis*. R package version 1.7.</span>
+<span id="cb10-336"><a href="#cb10-336" aria-hidden="true" tabindex="-1"></a>  <span class="ot">&lt;https://rspatial.github.io/terra/&gt;</span></span>
+<span id="cb10-337"><a href="#cb10-337" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Evenden, G. I. &amp; PROJ Contributors (2024). *PROJ coordinate transformation software</span>
+<span id="cb10-338"><a href="#cb10-338" aria-hidden="true" tabindex="-1"></a>  library*. <span class="ot">&lt;https://proj.org&gt;</span></span>
+</code></pre></div><button title="Copiar al portapapeles" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+</div></div></div></div></div>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

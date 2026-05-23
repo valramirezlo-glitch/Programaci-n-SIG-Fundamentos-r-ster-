@@ -1,0 +1,320 @@
+---
+title: "Fundamentos ráster"
+author: "Valentina Ramírez Loaiza"
+date: today
+lang: es
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenido"
+    theme: cosmo
+    highlight-style: github
+    code-fold: true
+    code-tools: true
+    number-sections: true
+    fig-align: center
+  pdf:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    colorlinks: true
+    geometry: margin=2.5cm
+    fontsize: 11pt
+execute:
+  echo: true
+  eval: false
+  warning: false
+  message: false
+---
+
+---
+
+## Punto 1 — Análisis de Metadatos y Gestión de Memoria
+
+### Planteamiento
+
+Se dispone de un Modelo Digital de Elevación (MDE) de alta resolución (0.5 m) que cubre
+la extensión completa del departamento de Antioquia, con un tamaño físico en disco de
+**14 GB**. La estación de trabajo cuenta con **8 GB de RAM**. La pregunta es: ¿por qué
+comandos como `rasterio.open()` (Python), `rast()` (R) o `Raster()` (Julia) **no**
+generan un error de *Out of Memory* (OOM)? ¿Qué información se transfiere realmente a
+la memoria volátil en esa primera instrucción?
+
+---
+
+### Explicación técnica: lectura diferida (*lazy loading*)
+
+Todos los entornos modernos de procesamiento raster implementan una estrategia conocida
+como **lectura diferida** (*lazy loading* o *deferred reading*). Esto significa que la
+instrucción de apertura **no** carga los valores de los píxeles en RAM; en cambio,
+establece una conexión lógica con el archivo en disco y transfiere únicamente los
+**metadatos** del dataset.
+
+#### ¿Qué se transfiere realmente a memoria RAM al abrir el archivo?
+
+La instrucción de apertura carga en memoria únicamente la **cabecera del archivo**
+(*file header*), que contiene:
+
+| Componente | Descripción |
+|---|---|
+| **Dimensiones** | Número de filas, columnas y bandas |
+| **Extensión espacial** | Bounding box (xmin, xmax, ymin, ymax) |
+| **Resolución** | Tamaño de celda en X e Y (0.5 m × 0.5 m) |
+| **CRS / Proyección** | Sistema de referencia de coordenadas |
+| **Tipo de dato** | Float32, Int16, UInt8, etc. |
+| **Nodata value** | Valor centinela para celdas sin datos |
+| **Metadatos GDAL** | Offsets de bloques internos, compresión, etc. |
+| **Descriptor de archivo** | Puntero al archivo en disco (file handle) |
+
+: Información transferida a RAM durante la apertura del archivo {tbl-cap-location="bottom"}
+
+En términos de tamaño, este bloque de metadatos ocupa típicamente **unos pocos
+kilobytes**, sin importar que el raster pese 14 GB.
+
+---
+
+### Mecanismo subyacente: GDAL y el mapeo de bloques
+
+Los tres entornos (Python con `rasterio`, R con `terra`/`raster`, Julia con `ArchGDAL`)
+se apoyan en la biblioteca **GDAL** (*Geospatial Data Abstraction Library*), que actúa
+como capa de abstracción entre el archivo y el lenguaje.
+
+GDAL organiza los datos de píxeles en **bloques internos** (*tiles* o *strips*).
+Cuando el usuario solicita explícitamente una región de datos —mediante operaciones como
+`read()`, `crop()`, `extract()`, o indexación— GDAL:
+
+1. Calcula qué bloques contienen los píxeles requeridos.
+2. Lee **solo esos bloques** desde disco hacia RAM.
+3. Los devuelve como un arreglo numérico en memoria.
+
+Este modelo se denomina **lectura por bloques bajo demanda** y es la razón fundamental
+por la que un archivo de 14 GB puede operarse desde una máquina con 8 GB de RAM.
+
+---
+
+### Demostración conceptual en los tres lenguajes
+
+#### Python — `rasterio`
+
+```{python}
+#| eval: false
+import rasterio
+
+# Solo se leen metadatos (~KB); NO hay carga de píxeles en RAM
+with rasterio.open("mde_antioquia_05m.tif") as src:
+    print(src.meta)         # CRS, dtype, count, width, height, transform
+    print(src.width)        # columnas
+    print(src.height)       # filas
+    print(src.crs)          # sistema de referencia
+
+    # La lectura real ocurre aquí:
+    # Se carga a RAM solo una ventana de 512 x 512 píxeles
+    window = rasterio.windows.Window(col_off=0, row_off=0, width=512, height=512)
+    datos = src.read(1, window=window)   # array NumPy en memoria
+```
+
+#### R — `terra`
+
+```{r}
+#| eval: false
+library(terra)
+
+# Equivalente: solo metadatos, no píxeles
+mde <- rast("mde_antioquia_05m.tif")
+print(mde)          # res, ext, crs, nrow, ncol, nlyr
+inMemory(mde)       # -> FALSE: confirma que los datos NO están en RAM
+
+# Carga explícita parcial (solo una región):
+sub <- crop(mde, ext(-75.5, -75.0, 6.0, 6.5))
+valores <- values(sub)   # ahora sí se transfieren los valores a RAM
+```
+
+---
+
+### ¿Por qué no ocurre OOM?
+
+El error *Out of Memory* se produciría únicamente si el sistema intentara cargar la
+totalidad de los 14 GB de valores de píxeles en RAM de manera simultánea. Dado que la
+apertura solo transfiere metadatos, el consumo de RAM en ese momento es **despreciable**.
+
+El procesamiento de rasters de gran tamaño se realiza mediante:
+
+- **Iteración por bloques** (*chunked processing*): procesar el raster en fragmentos
+  que sí caben en RAM.
+- **Operaciones algebraicas perezosas** (*lazy evaluation*): en `terra`, expresiones
+  como `mde * 2` construyen un grafo de operaciones que solo se ejecuta cuando se
+  escribe a disco (`writeRaster()`), sin materializar el resultado completo en RAM.
+- **Escritura directa a disco**: el resultado se escribe bloque a bloque evitando
+  acumular en RAM.
+
+---
+
+## Punto 2 — Sistemas de Referencia en Datos Legados
+
+### Planteamiento
+
+Al inspeccionar los metadatos de un mosaico de imágenes históricas del IGAC, se
+identifica mediante la cadena Proj4 que el CRS nativo corresponde al **Datum Bogotá
+1941** (`+ellps=intl`). Se requiere ejecutar una operación de intersección espacial
+contra la base catastral actual de Bogotá, proyectada en **MAGNA-SIRGAS Origen Nacional
+(EPSG:9377)**. ¿Cuál es la implicación metodológica y cuál es el procedimiento
+obligatorio?
+
+---
+
+### Implicación metodológica: incompatibilidad de marcos de referencia
+
+El **Datum Bogotá 1941** y **MAGNA-SIRGAS** son marcos geodésicos **fundamentalmente
+distintos**:
+
+| Característica | Datum Bogotá 1941 | MAGNA-SIRGAS / GRS80 |
+|---|---|---|
+| **Elipsoide** | Internacional de Hayford 1924 (`+ellps=intl`) | GRS80 |
+| **Tipo** | Datum local (ajuste local) | Datum geocéntrico (ITRS) |
+| **Orientación** | Ajustada al punto astronómico de La Paz | Centro de masa de la Tierra |
+| **Época de referencia** | ~1941 | 1995.4 (SIRGAS) |
+| **Desplazamiento aprox.** | — | ~3–4 m en X, ~11–13 m en Y respecto a Bogotá 1941 |
+
+: Comparación entre los dos datums {tbl-cap-location="bottom"}
+
+La diferencia de posición horizontal entre ambos marcos puede superar los **10–15
+metros** en el territorio colombiano. Para operaciones catastrales, donde la precisión
+requerida es del orden de centímetros a decímetros, esta discrepancia es **inadmisible**
+y produciría:
+
+- Superposición incorrecta de geometrías.
+- Errores sistemáticos en áreas calculadas.
+- Atribución de predios a polígonos equivocados.
+- Resultados de intersección espacialmente incoherentes.
+
+Ejecutar la intersección **sin reproyectar** equivale a superponer dos mapas impresos a
+escalas distintas y con orígenes distintos: la operación se completa computacionalmente,
+pero el resultado carece de validez geográfica.
+
+---
+
+### Procedimiento obligatorio: reproyección con transformación de datum
+
+Antes de cualquier operación de análisis espacial conjunto, la capa legada **debe**
+reproyectarse al CRS de referencia del proyecto (EPSG:9377), aplicando la
+**transformación de datum correcta** (no solo un cambio de proyección cartográfica).
+
+#### Paso 1 — Verificar el CRS nativo
+
+```{python}
+#| eval: false
+import rasterio
+
+with rasterio.open("mosaico_igac_historico.tif") as src:
+    print(src.crs)
+    # Resultado esperado: algo con +datum=bogota o +ellps=intl
+```
+
+```{r}
+#| eval: false
+library(terra)
+mosaico <- rast("mosaico_igac_historico.tif")
+crs(mosaico, describe = TRUE)
+```
+
+#### Paso 2 — Definir el CRS destino
+
+El EPSG:9377 corresponde a **MAGNA-SIRGAS / Origen-Nacional**, la proyección oficial
+adoptada por el IGAC mediante Resolución 471 de 2020, vigente desde el 1° de enero de
+2021. Su definición:
+
+```{python}
+#| eval: false
+crs_destino = "EPSG:9377"
+```
+
+```{r}
+#| eval: false
+crs_destino <- "EPSG:9377"
+```
+
+#### Paso 3 — Reproyectar con transformación de datum
+
+La reproyección debe incluir la **transformación entre datums** (corrimiento de datum),
+no solo la conversión de parámetros de proyección. GDAL/PROJ maneja esto mediante
+grillas de transformación NTv2 cuando están disponibles, o mediante transformaciones
+de 7 parámetros (Helmert/Bursa-Wolf).
+
+##### Python — `rasterio` + `gdalwarp`
+
+```{python}
+#| eval: false
+import subprocess
+
+# Usando gdalwarp con transformación de datum explícita
+subprocess.run([
+    "gdalwarp",
+    "-s_srs", "EPSG:4218",   # Bogotá 1941 geográfico
+    "-t_srs", "EPSG:9377",   # MAGNA-SIRGAS Origen Nacional
+    "-r", "bilinear",        # remuestreo bilineal para raster continuo
+    "-of", "GTiff",
+    "mosaico_igac_historico.tif",
+    "mosaico_reproyectado_EPSG9377.tif"
+])
+```
+
+##### R — `terra`
+
+```{r}
+#| eval: false
+library(terra)
+
+mosaico <- rast("mosaico_igac_historico.tif")
+
+# Reproyección con transformación de datum
+mosaico_reproyectado <- project(
+  mosaico,
+  y      = "EPSG:9377",
+  method = "bilinear"   # bilinear para imágenes continuas; "near" para categóricas
+)
+
+writeRaster(mosaico_reproyectado,
+            "mosaico_reproyectado_EPSG9377.tif",
+            overwrite = TRUE)
+```
+
+#### Paso 4 — Verificar el resultado
+
+```{r}
+#| eval: false
+library(terra)
+resultado <- rast("mosaico_reproyectado_EPSG9377.tif")
+crs(resultado, describe = TRUE)
+# Debe mostrar: MAGNA-SIRGAS / Origen-Nacional | EPSG:9377
+```
+
+---
+
+### Consideraciones adicionales de calidad
+
+- **Método de remuestreo**: para imágenes de valores continuos (reflectancia, elevación)
+  se usa interpolación **bilineal** o **bicúbica**. Para capas categóricas (cobertura,
+  clasificación) se usa **vecino más cercano** (*nearest neighbor*) para no alterar las
+  clases.
+- **Resolución de salida**: al reproyectar, la resolución del píxel puede cambiar
+  ligeramente. Es recomendable especificar explícitamente la resolución objetivo con
+  `-tr` en `gdalwarp` o `res =` en `terra::project()`.
+- **Documentar la transformación**: registrar en los metadatos del proyecto la
+  transformación aplicada (parámetros Helmert o grilla NTv2 utilizada) para garantizar
+  la trazabilidad del procesamiento.
+
+---
+
+## Referencias
+
+- IGAC (2020). *Resolución 471 de 2020*. Instituto Geográfico Agustín Codazzi. Adopción
+  del sistema MAGNA-SIRGAS / Origen Nacional (EPSG:9377).
+- GDAL/OGR Contributors (2024). *GDAL documentation*. Open Source Geospatial Foundation.
+  <https://gdal.org>
+- Gillies, S. et al. (2023). *Rasterio: geospatial raster I/O for Python*. Mapbox.
+  <https://rasterio.readthedocs.io>
+- Hijmans, R. J. (2024). *terra: Spatial Data Analysis*. R package version 1.7.
+  <https://rspatial.github.io/terra/>
+- Evenden, G. I. & PROJ Contributors (2024). *PROJ coordinate transformation software
+  library*. <https://proj.org>
